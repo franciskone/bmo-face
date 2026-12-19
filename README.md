@@ -9,6 +9,7 @@ Live: https://franciskone.github.io/bmo-face/
 - 13 expressions (base, BMO's own, assistant states); round eyes blink by themselves.
 - Voice: the recording in `bmo-voice.mp3`, about 12 s.
 - Lip sync: `bmo-voice.visemes.js` is a mouth-shape track computed from the recording by `tools/visemes_from_audio.py` and read against the audio's clock. After changing the recording (macOS, needs numpy): `python3 tools/visemes_from_audio.py bmo-voice.mp3 bmo-voice.visemes.js`.
+- Expressions while talking: `bmo-voice.moods.js` changes BMO's expression phrase by phrase, with a quick blink at each change; the last one holds 1.5 s after the end. Picking an expression while BMO talks stops the changes for that playback.
 - URL options: `?kiosk=1` (screen only, full window), `?emotion=love`, `?viseme=O`.
 
 No build step: open `index.html` in a browser.

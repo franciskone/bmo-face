@@ -39,7 +39,7 @@
     button.textContent = e.label;
     button.dataset.emotion = e.id;
     button.addEventListener("click", function () {
-      setEmotion(e.id);
+      chooseEmotion(e.id);
     });
     emotionsEl.appendChild(button);
   });
@@ -54,6 +54,14 @@
     draw();
   }
 
+  // A choice made with the chips or buttons: it wins over the message's own expressions.
+  function chooseEmotion(id) {
+    chosenEmotion = id;
+    moodsOn = false;
+    clearTimeout(holdTimer);
+    setEmotion(id);
+  }
+
   // Keep the chosen chip visible in its row without moving the page.
   function scrollChipIntoView(chip) {
     var row = emotionsEl;
@@ -65,7 +73,7 @@
   function stepEmotion(step) {
     var ids = Face.EMOTIONS.map(function (e) { return e.id; });
     var i = ids.indexOf(state.emotion);
-    setEmotion(ids[(i + step + ids.length) % ids.length]);
+    chooseEmotion(ids[(i + step + ids.length) % ids.length]);
   }
 
   // The yellow cross moves through the expressions, the triangle picks one at random.
@@ -76,7 +84,7 @@
   });
   randomEl.addEventListener("click", function () {
     var others = Face.EMOTIONS.filter(function (e) { return e.id !== state.emotion; });
-    setEmotion(others[Math.floor(Math.random() * others.length)].id);
+    chooseEmotion(others[Math.floor(Math.random() * others.length)].id);
   });
 
   // Blinking runs by itself, so it stops while Reduce Motion is on.
@@ -103,23 +111,44 @@
   // The player: plays BMO's recorded message and moves the mouth along its track,
   // read against the audio's own clock so the two never drift apart.
   var track = (window.BMOVoiceVisemes && window.BMOVoiceVisemes.track) || [];
+  var moods = window.BMOVoiceMoods || { track: [], holdAfterEndMs: 0 };
   var running = false;
   var frame = 0;
+  var moodsOn = false; // the message drives the expression until someone picks one
+  var holdTimer = null;
 
-  function visemeAt(ms) {
-    var current = "REST";
-    for (var i = 0; i < track.length && track[i][0] <= ms; i++) current = track[i][1];
+  function at(list, ms, fallback) {
+    var current = fallback;
+    for (var i = 0; i < list.length && list[i][0] <= ms; i++) current = list[i][1];
     return current;
+  }
+
+  // A quick blink hides the cut from one expression to the next.
+  function switchMood(id) {
+    if (id === state.emotion) return;
+    setEmotion(id);
+    if (reduceMotion.matches) return;
+    state.blink = true;
+    draw();
+    setTimeout(function () {
+      state.blink = false;
+      draw();
+    }, 110);
   }
 
   function tick() {
     if (!running) return;
-    state.viseme = visemeAt(audioEl.currentTime * 1000);
+    var ms = audioEl.currentTime * 1000;
+    state.viseme = at(track, ms, "REST");
+    if (moodsOn) switchMood(at(moods.track, ms, chosenEmotion));
     draw();
     frame = requestAnimationFrame(tick);
   }
 
   function play() {
+    clearTimeout(holdTimer);
+    if (moodsOn) setEmotion(chosenEmotion); // pressed again during the hold after the end
+    moodsOn = moods.track.length > 0;
     audioEl.currentTime = 0;
     running = true;
     setPlaying(true);
@@ -128,29 +157,38 @@
     if (started && started.catch) {
       started.catch(function (e) {
         if (e && e.name === "AbortError") return;
-        finish();
+        finish(false);
         setStatus("BMO's voice cannot play here.");
       });
     }
     frame = requestAnimationFrame(tick);
   }
 
-  function finish() {
+  // At the end the last expression stays a moment, then the chosen one comes back;
+  // Stop brings it back at once.
+  function finish(hold) {
     running = false;
     cancelAnimationFrame(frame);
     state.viseme = "REST";
     draw();
     setPlaying(false);
+    if (!moodsOn) return;
+    holdTimer = setTimeout(function () {
+      moodsOn = false;
+      switchMood(chosenEmotion);
+    }, hold ? moods.holdAfterEndMs : 0);
   }
 
   function stop() {
     audioEl.pause();
-    finish();
+    finish(false);
   }
 
-  audioEl.addEventListener("ended", finish);
+  audioEl.addEventListener("ended", function () {
+    finish(true);
+  });
   audioEl.addEventListener("error", function () {
-    finish();
+    finish(false);
     setStatus("BMO's voice cannot play here.");
   });
 
@@ -165,6 +203,7 @@
     else play();
   });
 
+  var chosenEmotion = state.emotion;
   setEmotion(state.emotion);
   scheduleBlink();
 })();
