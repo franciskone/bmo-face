@@ -1,0 +1,152 @@
+"""Turn a recorded voice into a mouth-shape track for the face.
+
+Usage (macOS, needs numpy):
+    python3 face/tools/visemes_from_audio.py face/bmo-voice.mp3 face/bmo-voice.visemes.js
+
+It decodes the audio with afconvert, measures loudness and spectrum every 20 ms,
+picks a mouth shape for each frame (A, E, I, O, U, MBP, L, S, K or REST) and
+writes a JS file that sets window.BMOVoiceVisemes = { duration, track }, where
+track is a list of [start_ms, viseme]. The page reads it against audio.currentTime.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import wave
+
+import numpy as np
+
+SAMPLE_RATE = 16000
+HOP_S = 0.02  # one frame every 20 ms
+WIN_S = 0.04  # each frame looks at 40 ms of audio
+LEAD_MS = 40  # the mouth moves slightly before the sound, as in animation
+MIN_FRAMES = 2  # shortest mouth shape: 40 ms
+SHORT_GAP_S = 0.25  # silences shorter than this close the lips instead of resting
+DIP_FRAMES = 5  # a syllable gap is a dip against the loudest frame within 100 ms
+MODE_RADIUS = 1  # smoothing window: 1 frame on each side
+
+
+def decode(path):
+    with tempfile.TemporaryDirectory() as tmp:
+        wav_path = os.path.join(tmp, "voice.wav")
+        subprocess.run(
+            ["afconvert", "-f", "WAVE", "-d", "LEI16@%d" % SAMPLE_RATE, "-c", "1", path, wav_path],
+            check=True,
+        )
+        with wave.open(wav_path) as w:
+            data = w.readframes(w.getnframes())
+    return np.frombuffer(data, dtype=np.int16).astype(float) / 32768
+
+
+def features(x):
+    hop = int(SAMPLE_RATE * HOP_S)
+    win = int(SAMPLE_RATE * WIN_S)
+    window = np.hanning(win)
+    freqs = np.fft.rfftfreq(win, 1 / SAMPLE_RATE)
+    rows = []
+    for i in range(0, max(1, len(x) - win), hop):
+        frame = x[i:i + win] * window
+        energy = np.abs(np.fft.rfft(frame)) ** 2 + 1e-12
+        rms = np.sqrt(np.mean(frame ** 2))
+        centroid = (freqs * energy).sum() / energy.sum()
+        high = energy[freqs > 3500].sum() / energy.sum()
+        rows.append((20 * np.log10(rms + 1e-9), centroid, high))
+    return np.array(rows)
+
+
+def classify(rows):
+    db = rows[:, 0]
+    loud_db = np.percentile(db, 95)
+    floor_db = max(np.percentile(db, 5), loud_db - 45)
+    silence_db = floor_db + 0.25 * (loud_db - floor_db)
+    labels = []
+    for i, (level_db, centroid, high) in enumerate(rows):
+        level = (level_db - silence_db) / (loud_db - silence_db)
+        # Loudness dip against the nearby peak: the gap between two syllables.
+        near_peak = db[max(0, i - DIP_FRAMES):i + DIP_FRAMES + 1].max()
+        dip = near_peak - level_db
+        if level <= 0:
+            labels.append("REST")
+        elif high > 0.15 and centroid > 1500:
+            labels.append("S")
+        elif dip > 9 or level < 0.3:
+            labels.append("MBP" if centroid < 700 else "L")
+        elif dip > 4:
+            labels.append("K")
+        elif centroid < 550:
+            labels.append("U")
+        elif centroid < 800:
+            labels.append("O")
+        elif centroid < 1150:
+            labels.append("A")
+        elif centroid < 1700:
+            labels.append("E")
+        else:
+            labels.append("I")
+    return labels
+
+
+def mode_filter(labels, radius=MODE_RADIUS):
+    # Most common shape in a small window: drops one-frame blips without blurring the rhythm.
+    out = []
+    for i in range(len(labels)):
+        window = labels[max(0, i - radius):i + radius + 1]
+        out.append(max(set(window), key=lambda label: (window.count(label), label == labels[i])))
+    return out
+
+
+def smooth(labels):
+    # Short pauses inside a phrase close the lips; long ones go back to the resting smile.
+    out = list(labels)
+    i = 0
+    while i < len(out):
+        if out[i] == "REST":
+            j = i
+            while j < len(out) and out[j] == "REST":
+                j += 1
+            inside = i > 0 and j < len(out)
+            if inside and (j - i) * HOP_S < SHORT_GAP_S:
+                out[i:j] = ["MBP"] * (j - i)
+            i = j
+        else:
+            i += 1
+    # Runs shorter than MIN_FRAMES join the shape before them, so the mouth does not flicker.
+    runs = []
+    for label in out:
+        if runs and runs[-1][0] == label:
+            runs[-1][1] += 1
+        else:
+            runs.append([label, 1])
+    merged = []
+    for label, count in runs:
+        if merged and (count < MIN_FRAMES or merged[-1][0] == label):
+            merged[-1][1] += count
+        else:
+            merged.append([label, count])
+    return merged
+
+
+def track(runs):
+    result = []
+    frame = 0
+    for label, count in runs:
+        start_ms = max(0, round(frame * HOP_S * 1000) - LEAD_MS)
+        result.append([start_ms, label])
+        frame += count
+    return result
+
+
+def main(src, dest):
+    x = decode(src)
+    runs = smooth(mode_filter(classify(features(x))))
+    payload = {"duration": round(len(x) / SAMPLE_RATE * 1000), "track": track(runs)}
+    with open(dest, "w") as f:
+        f.write("// Generated by face/tools/visemes_from_audio.py from %s: do not edit by hand.\n" % os.path.basename(src))
+        f.write("window.BMOVoiceVisemes = %s;\n" % json.dumps(payload, separators=(",", ":")))
+    print("%s: %d mouth shapes over %d ms" % (dest, len(payload["track"]), payload["duration"]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

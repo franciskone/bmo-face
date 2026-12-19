@@ -1,10 +1,8 @@
-// Wires the face, BMO's buttons and the speech + lip sync player.
+// Wires the face, BMO's buttons and the recorded voice with its lip sync.
 (function () {
   "use strict";
 
   var Face = window.BMOFace;
-  var LipSync = window.BMOLipSync;
-  var synth = window.speechSynthesis || null;
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   var params = new URLSearchParams(window.location.search);
@@ -16,16 +14,11 @@
 
   var faceEl = document.getElementById("face");
   var emotionsEl = document.getElementById("emotions");
-  var textEl = document.getElementById("text");
-  var editEl = document.getElementById("edit");
-  var editorEl = document.getElementById("editor");
   var playEl = document.getElementById("play");
   var playLabelEl = document.getElementById("play-label");
-  var sheetPlayEl = document.getElementById("sheet-play");
   var randomEl = document.getElementById("random");
-  var voiceEl = document.getElementById("voice");
-  var bmoVoiceEl = document.getElementById("bmo-voice");
   var statusEl = document.getElementById("status");
+  var audioEl = document.getElementById("voice");
 
   if (params.get("kiosk") === "1") document.body.classList.add("kiosk");
 
@@ -103,147 +96,63 @@
   }
   reduceMotion.addEventListener("change", scheduleBlink);
 
-  // Voices: English ones only (British first), or every voice if there is none.
-  // Default: a British male voice, Chrome's or Safari's.
-  var DEFAULT_VOICES = ["Google UK English Male", "Daniel", "Arthur"];
-  function loadVoices() {
-    if (!synth) return;
-    var voices = synth.getVoices();
-    var english = voices.filter(function (v) { return /^en\b/i.test(v.lang); });
-    english.sort(function (a, b) {
-      return (/^en-GB/i.test(b.lang) ? 1 : 0) - (/^en-GB/i.test(a.lang) ? 1 : 0);
-    });
-    var list = english.length ? english : voices;
-    var previous = voiceEl.value;
-    voiceEl.innerHTML = "";
-    list.forEach(function (v) {
-      var option = document.createElement("option");
-      option.value = v.name;
-      option.textContent = v.name + " (" + v.lang + ")";
-      voiceEl.appendChild(option);
-    });
-    var preferred = null;
-    DEFAULT_VOICES.some(function (name) {
-      preferred = list.find(function (v) { return v.name === name && /^en-GB/i.test(v.lang); }) || null;
-      return preferred;
-    });
-    if (previous) voiceEl.value = previous;
-    else if (preferred) voiceEl.value = preferred.name;
-    if (!english.length && voices.length) {
-      setStatus("No English voice found: using what this browser has.");
-    }
-  }
-  if (synth) {
-    loadVoices();
-    synth.addEventListener("voiceschanged", loadVoices);
-  } else {
-    voiceEl.disabled = true;
-    setStatus("This browser cannot speak: BMO will only move its mouth.");
-  }
-
   function setStatus(text) {
     statusEl.textContent = text;
   }
 
-  // The player: speaks the text and moves the mouth along the timeline.
-  var timeline = null;
-  var t0 = 0;
+  // The player: plays BMO's recorded message and moves the mouth along its track,
+  // read against the audio's own clock so the two never drift apart.
+  var track = (window.BMOVoiceVisemes && window.BMOVoiceVisemes.track) || [];
   var running = false;
-  var started = false;
-  var silent = false;
   var frame = 0;
-  var startTimer = null;
 
-  function startClock() {
-    if (started) return;
-    started = true;
-    t0 = performance.now();
-    frame = requestAnimationFrame(tick);
+  function visemeAt(ms) {
+    var current = "REST";
+    for (var i = 0; i < track.length && track[i][0] <= ms; i++) current = track[i][1];
+    return current;
   }
 
-  function tick(now) {
+  function tick() {
     if (!running) return;
-    var elapsed = now - t0;
-    state.viseme = LipSync.visemeAt(timeline, elapsed);
+    state.viseme = visemeAt(audioEl.currentTime * 1000);
     draw();
-    // Silent playback ends with the timeline; spoken playback ends with the voice,
-    // with a safety stop in case the voice never reports its end.
-    if ((silent && elapsed > timeline.total) || elapsed > timeline.total * 2 + 3000) {
-      finish();
-      return;
-    }
     frame = requestAnimationFrame(tick);
   }
 
   function play() {
-    var text = textEl.value.trim();
-    if (!text) {
-      setStatus("Write something for BMO to say.");
-      openEditor();
-      return;
-    }
-    stop();
-    var bmoVoice = bmoVoiceEl.checked;
-    var rate = bmoVoice ? 1.05 : 1;
-    var voice = synth ? synth.getVoices().find(function (v) { return v.name === voiceEl.value; }) : null;
-    var lang = voice ? voice.lang : "en-US";
-    timeline = LipSync.buildTimeline(text, rate, lang);
+    audioEl.currentTime = 0;
     running = true;
-    started = false;
-    silent = !synth;
     setPlaying(true);
-    setStatus("BMO is talking…");
-
-    if (silent) {
-      startClock();
-      return;
+    setStatus("");
+    var started = audioEl.play();
+    if (started && started.catch) {
+      started.catch(function (e) {
+        if (e && e.name === "AbortError") return;
+        finish();
+        setStatus("BMO's voice cannot play here.");
+      });
     }
-
-    var utterance = new SpeechSynthesisUtterance(text);
-    if (voice) utterance.voice = voice;
-    utterance.lang = lang;
-    utterance.rate = rate;
-    utterance.pitch = bmoVoice ? 1.7 : 1;
-    utterance.addEventListener("start", startClock);
-    utterance.addEventListener("boundary", function (e) {
-      if (!running || (e.name && e.name !== "word")) return;
-      var planned = LipSync.wordStart(timeline, e.charIndex);
-      if (planned !== null) t0 = performance.now() - planned;
-    });
-    utterance.addEventListener("end", finish);
-    utterance.addEventListener("error", function (e) {
-      if (e.error === "interrupted" || e.error === "canceled") return;
-      setStatus("The voice does not work here: BMO will only move its mouth.");
-      silent = true;
-      startClock();
-    });
-    synth.speak(utterance);
-
-    // Some voices never fire "start": animate without them.
-    startTimer = setTimeout(function () {
-      if (running && !started) {
-        silent = true;
-        setStatus("No sound from the voice: BMO will only move its mouth.");
-        startClock();
-      }
-    }, 1500);
+    frame = requestAnimationFrame(tick);
   }
 
   function finish() {
-    if (!running) return;
     running = false;
     cancelAnimationFrame(frame);
-    clearTimeout(startTimer);
     state.viseme = "REST";
     draw();
     setPlaying(false);
-    if (statusEl.textContent === "BMO is talking…") setStatus("");
   }
 
   function stop() {
-    if (synth) synth.cancel();
+    audioEl.pause();
     finish();
   }
+
+  audioEl.addEventListener("ended", finish);
+  audioEl.addEventListener("error", function () {
+    finish();
+    setStatus("BMO's voice cannot play here.");
+  });
 
   // The red button is Play; pressed while BMO talks, and then it stops him.
   function setPlaying(on) {
@@ -254,24 +163,6 @@
   playEl.addEventListener("click", function () {
     if (running) stop();
     else play();
-  });
-
-  // The green button opens the message and voice settings.
-  function openEditor() {
-    if (!editorEl.open) editorEl.showModal();
-    textEl.focus();
-  }
-  editEl.addEventListener("click", openEditor);
-  sheetPlayEl.addEventListener("click", function () {
-    editorEl.close();
-    play();
-  });
-  textEl.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      editorEl.close();
-      play();
-    }
   });
 
   setEmotion(state.emotion);
