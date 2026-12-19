@@ -1,0 +1,234 @@
+:root {
+  --night: #1D2B4F;
+  --cream: #FFF8EC;
+  --teal: #6CC4AE;
+  --teal-dark: #2E6E62;
+  --screen: #CDEFC8;
+  --ink: #1F3A33;
+  --yellow: #F4C430;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--night);
+  color: var(--ink);
+  font-family: "Nunito", system-ui, sans-serif;
+}
+
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 32px 16px;
+}
+
+/* BMO's body around the screen. */
+/* Holds BMO; on phones it is the sticky band the controls scroll under. */
+.dock {
+  flex: 1 1 520px;
+  max-width: 860px;
+}
+
+.bmo {
+  background: var(--teal);
+  border: 6px solid var(--teal-dark);
+  border-radius: 36px;
+  padding: 28px;
+}
+
+.screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--screen);
+  border: 6px solid var(--teal-dark);
+  border-radius: 20px;
+}
+
+.controls {
+  flex: 1 1 320px;
+  max-width: 420px;
+  background: var(--cream);
+  border-radius: 24px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+legend {
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--teal-dark);
+  margin-bottom: 8px;
+}
+
+.emotions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+button {
+  font: inherit;
+  font-weight: 800;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--teal-dark);
+  background: #FFFFFF;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button:hover { background: #E6F5F1; }
+
+button[aria-pressed="true"] {
+  background: var(--teal-dark);
+  color: #FFFFFF;
+}
+
+button:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+.speak {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.speak > label,
+.editor > label {
+  font-weight: 800;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor[hidden] { display: none; }
+
+textarea,
+select {
+  font: inherit;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--teal-dark);
+  background: #FFFFFF;
+  color: var(--ink);
+}
+
+textarea { resize: vertical; field-sizing: content; min-height: 4lh; }
+
+select { min-height: 44px; }
+
+.play {
+  background: #E0403A;
+  border-color: #A3231F;
+  color: #FFFFFF;
+  min-width: 110px;
+  font-size: 18px;
+}
+
+.play:hover { background: #C8322D; }
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  min-height: 44px;
+}
+
+.check input { width: 20px; height: 20px; }
+
+.status {
+  margin: 0;
+  min-height: 1.5em;
+  font-weight: 600;
+  color: var(--teal-dark);
+}
+
+/* Phones and narrow windows (the two columns no longer fit side by side):
+   the face stays at the top and the controls scroll under it. */
+@media (max-width: 903px) {
+  .layout { padding-top: 0; gap: 4px; }
+  /* The band spans the whole width and fades out at the bottom: at fractional
+     pixel ratios a sticky layer with hard edges shows a thin light seam. */
+  .dock {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 -16px;
+    padding: 16px 16px 12px;
+    background: var(--night);
+    box-shadow: 0 8px 12px -4px rgba(0, 0, 0, 0.45);
+  }
+  .bmo {
+    padding: 14px;
+    border-width: 4px;
+    border-radius: 24px;
+  }
+  .screen { border-width: 4px; border-radius: 14px; }
+}
+
+/* Small idle animations inside the face. */
+.zzz { animation: float 2.4s ease-in-out infinite; }
+.dots circle { animation: pulse 1.2s ease-in-out infinite; }
+.dots circle:nth-child(2) { animation-delay: 0.2s; }
+.dots circle:nth-child(3) { animation-delay: 0.4s; }
+.waves path { animation: pulse 1.4s ease-in-out infinite; }
+.waves path:nth-child(2) { animation-delay: 0.2s; }
+.waves path:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes float {
+  from { transform: translateY(6px); }
+  50% { transform: translateY(-6px); }
+  to { transform: translateY(6px); }
+}
+
+@keyframes pulse {
+  from { opacity: 1; }
+  50% { opacity: 0.25; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zzz, .dots circle, .waves path { animation: none; }
+}
+
+/* ?kiosk=1: only the screen, filling the display (the Pi's 800x480). */
+body.kiosk { background: var(--screen); }
+body.kiosk .layout { padding: 0; display: block; }
+body.kiosk .controls { display: none; }
+body.kiosk .dock { position: static; max-width: none; padding: 0; background: none; }
+body.kiosk .bmo { border: 0; border-radius: 0; padding: 0; background: none; }
+body.kiosk .screen { width: 100vw; height: 100vh; border: 0; border-radius: 0; }

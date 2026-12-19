@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMO Face</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1D2B4F">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="layout">
+  <div class="dock">
+    <div class="bmo">
+      <svg id="face" class="screen" viewBox="0 0 800 480" role="img" aria-label="BMO's face"></svg>
+    </div>
+  </div>
+
+  <section class="controls" aria-label="Controls">
+    <div class="speak">
+      <div class="row">
+        <button id="play" type="button" class="play">Play</button>
+        <button id="edit" type="button" aria-expanded="false" aria-controls="editor">Edit message</button>
+        <label class="check"><input id="bmo-voice" type="checkbox" checked> BMO voice</label>
+      </div>
+      <div id="editor" class="editor" hidden>
+        <label for="text">What should BMO say?</label>
+        <textarea id="text" rows="4">Merry Christmas, Anya! It's me, BMO! Right now I'm just a face on a screen. Use your present to build me a body, and then we can play video games together!</textarea>
+      </div>
+      <label for="voice">Voice</label>
+      <select id="voice"></select>
+      <p id="status" class="status" aria-live="polite"></p>
+    </div>
+
+    <div id="emotions" class="emotions"></div>
+  </section>
+</main>
+<script src="lipsync.js"></script>
+<script src="face.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
