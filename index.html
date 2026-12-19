@@ -2,42 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BMO Face</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#1D2B4F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="layout">
-  <div class="dock">
-    <div class="bmo">
-      <svg id="face" class="screen" viewBox="0 0 800 480" role="img" aria-label="BMO's face"></svg>
-    </div>
-  </div>
+<main class="stage">
+  <div class="bmo">
+    <svg id="face" class="screen" viewBox="0 0 800 480" role="img" aria-label="BMO's face"></svg>
 
-  <section class="controls" aria-label="Controls">
-    <div class="speak">
-      <div class="row">
-        <button id="play" type="button" class="play">Play</button>
-        <button id="edit" type="button" aria-expanded="false" aria-controls="editor">Edit message</button>
-        <label class="check"><input id="bmo-voice" type="checkbox" checked> BMO voice</label>
+    <div id="emotions" class="emotions" role="group" aria-label="Expressions"></div>
+
+    <div class="panel">
+      <div class="top-row" aria-hidden="true">
+        <span class="slot"></span>
+        <span class="led"></span>
       </div>
-      <div id="editor" class="editor" hidden>
-        <label for="text">What should BMO say?</label>
-        <textarea id="text" rows="4">Merry Christmas, Anya! It's me, BMO! Right now I'm just a face on a screen. Use your present to build me a body, and then we can play video games together!</textarea>
+
+      <div class="pad-row">
+        <div class="dpad" role="group" aria-label="Change expression">
+          <button type="button" class="arm up" data-step="-1" aria-label="Previous expression"><span></span></button>
+          <button type="button" class="arm left" data-step="-1" aria-label="Previous expression"><span></span></button>
+          <span class="hub" aria-hidden="true"></span>
+          <button type="button" class="arm right" data-step="1" aria-label="Next expression"><span></span></button>
+          <button type="button" class="arm down" data-step="1" aria-label="Next expression"><span></span></button>
+        </div>
+
+        <div class="keys">
+          <div class="key-wrap triangle-wrap">
+            <button id="random" type="button" class="triangle" aria-label="Random expression">
+              <svg viewBox="0 0 40 36" aria-hidden="true"><polygon points="20,3 37,33 3,33" fill="currentColor"></polygon></svg>
+            </button>
+            <span class="engrave" aria-hidden="true">Mood</span>
+          </div>
+          <div class="key-wrap green-wrap">
+            <button id="edit" type="button" class="green" aria-label="Edit message" aria-haspopup="dialog"></button>
+            <span class="engrave" aria-hidden="true">Edit</span>
+          </div>
+          <div class="key-wrap red-wrap">
+            <button id="play" type="button" class="red" aria-label="Play message" aria-pressed="false"></button>
+            <span id="play-label" class="engrave" aria-hidden="true">Play</span>
+          </div>
+        </div>
       </div>
-      <label for="voice">Voice</label>
-      <select id="voice"></select>
+
       <p id="status" class="status" aria-live="polite"></p>
     </div>
-
-    <div id="emotions" class="emotions"></div>
-  </section>
+  </div>
 </main>
+
+<dialog id="editor" class="sheet" aria-labelledby="editor-title">
+  <form method="dialog" class="sheet-body">
+    <h2 id="editor-title">BMO's message</h2>
+    <label for="text">What should BMO say?</label>
+    <textarea id="text" rows="5">Merry Christmas, Anya! It's me, BMO! Right now I'm just a face on a screen. Use your present to build me a body, and then we can play video games together!</textarea>
+    <label for="voice">Voice</label>
+    <select id="voice"></select>
+    <label class="check"><input id="bmo-voice" type="checkbox" checked> BMO voice (higher pitch)</label>
+    <div class="sheet-actions">
+      <button id="sheet-play" type="button" class="primary">Play</button>
+      <button type="submit" value="done">Done</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="lipsync.js"></script>
 <script src="face.js"></script>
 <script src="app.js"></script>

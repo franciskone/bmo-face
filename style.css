@@ -6,106 +6,32 @@
   --screen: #CDEFC8;
   --ink: #1F3A33;
   --yellow: #F4C430;
+  --yellow-dark: #B88C10;
+  --blue: #2F6FD6;
+  --blue-dark: #1F4E9E;
+  --green: #3DBB5C;
+  --red: #E0403A;
+  --red-dark: #A3231F;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 * { box-sizing: border-box; }
 
+html, body { height: 100%; }
+
 body {
   margin: 0;
-  min-height: 100vh;
   background: var(--night);
   color: var(--ink);
   font-family: "Nunito", system-ui, sans-serif;
-}
-
-.layout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 32px 16px;
-}
-
-/* BMO's body around the screen. */
-/* Holds BMO; on phones it is the sticky band the controls scroll under. */
-.dock {
-  flex: 1 1 520px;
-  max-width: 860px;
-}
-
-.bmo {
-  background: var(--teal);
-  border: 6px solid var(--teal-dark);
-  border-radius: 36px;
-  padding: 28px;
-}
-
-.screen {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: var(--screen);
-  border: 6px solid var(--teal-dark);
-  border-radius: 20px;
-}
-
-.controls {
-  flex: 1 1 320px;
-  max-width: 420px;
-  background: var(--cream);
-  border-radius: 24px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-
-legend {
-  font-weight: 800;
-  font-size: 13px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--teal-dark);
-  margin-bottom: 8px;
-}
-
-.emotions {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
   font: inherit;
-  font-weight: 800;
-  min-height: 44px;
-  padding: 8px 14px;
-  border-radius: 12px;
-  border: 2px solid var(--teal-dark);
-  background: #FFFFFF;
-  color: var(--ink);
   cursor: pointer;
-}
-
-button:hover { background: #E6F5F1; }
-
-button[aria-pressed="true"] {
-  background: var(--teal-dark);
-  color: #FFFFFF;
+  touch-action: manipulation;
 }
 
 button:focus-visible,
@@ -113,31 +39,306 @@ textarea:focus-visible,
 select:focus-visible,
 input:focus-visible {
   outline: 3px solid var(--yellow);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-.speak {
+/* The whole of BMO fits one window height: dvh follows Safari's toolbars. */
+.stage {
+  height: 100vh;
+  height: 100dvh;
+  padding: calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.bmo {
+  width: 100%;
+  max-width: 440px;
+  height: 100%;
+  /* Never much taller than BMO really is, so tall phones don't stretch him. */
+  max-height: min(860px, calc(min(100vw - 24px, 440px) * 1.85));
+  background: var(--teal);
+  border: 5px solid var(--teal-dark);
+  border-radius: 28px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  overflow: hidden;
 }
 
-.speak > label,
-.editor > label {
+/* The screen keeps 5:3 and is the part that shrinks when the window is short. */
+.screen {
+  display: block;
+  flex: none;
+  align-self: center;
+  width: min(100%, calc((100dvh - 360px) * 5 / 3));
+  aspect-ratio: 5 / 3;
+  height: auto;
+  background: var(--screen);
+  border: 5px solid var(--teal-dark);
+  border-radius: 16px;
+}
+
+/* Expressions: one row of chips that scrolls sideways. */
+.emotions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+}
+
+.emotions::-webkit-scrollbar { display: none; }
+
+.chip {
+  flex: none;
+  scroll-snap-align: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--teal-dark);
+  background: #E6F5F1;
+  color: var(--ink);
   font-weight: 800;
+  font-size: 15px;
+  white-space: nowrap;
 }
 
-.editor {
+.chip[aria-pressed="true"] {
+  background: var(--teal-dark);
+  color: #FFFFFF;
+}
+
+/* BMO's buttons. */
+.panel {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  justify-content: space-evenly;
   gap: 8px;
 }
 
-.editor[hidden] { display: none; }
+.top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+
+.slot {
+  width: 52%;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--teal-dark);
+}
+
+.led {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 3px solid var(--blue-dark);
+}
+
+.pad-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.dpad {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  filter: drop-shadow(0 4px 0 var(--yellow-dark));
+}
+
+.arm,
+.hub {
+  background: var(--yellow);
+  border: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.up { grid-area: 1 / 2; border-radius: 10px 10px 0 0; }
+.left { grid-area: 2 / 1; border-radius: 10px 0 0 10px; }
+.hub { grid-area: 2 / 2; }
+.right { grid-area: 2 / 3; border-radius: 0 10px 10px 0; }
+.down { grid-area: 3 / 2; border-radius: 0 0 10px 10px; }
+
+/* A small dark arrow on each arm. */
+.arm span {
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+}
+.up span { border-bottom-color: var(--yellow-dark); margin-bottom: 8px; }
+.down span { border-top-color: var(--yellow-dark); margin-top: 8px; }
+.left span { border-right-color: var(--yellow-dark); margin-right: 8px; }
+.right span { border-left-color: var(--yellow-dark); margin-left: 8px; }
+
+.arm:active { transform: translateY(2px); }
+
+.keys {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    "triangle green"
+    "red red";
+  justify-items: center;
+  align-items: end;
+  column-gap: 18px;
+  row-gap: 6px;
+}
+
+.key-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.triangle-wrap { grid-area: triangle; }
+.green-wrap { grid-area: green; }
+.red-wrap { grid-area: red; margin-top: 6px; }
+
+.engrave {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.triangle {
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  filter: drop-shadow(0 3px 0 var(--blue-dark));
+}
+
+.triangle svg { width: 44px; height: 40px; display: block; }
+
+.green,
+.red {
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+}
+
+.green {
+  width: 44px;
+  height: 44px;
+  background: var(--green);
+  box-shadow: 0 4px 0 #24833C;
+}
+
+.red {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  background: var(--red);
+  box-shadow: 0 6px 0 var(--red-dark);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+/* A ring that keeps spreading out of the red button: "press me". */
+.red::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 4px solid var(--red);
+  opacity: 0;
+  animation: ripple 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+.triangle:active,
+.green:active,
+.red:active {
+  transform: translateY(3px);
+}
+
+/* While BMO talks the button stays pressed and stops calling for attention. */
+.red[aria-pressed="true"] {
+  animation: none;
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--red-dark);
+  background: #C8322D;
+}
+
+.red[aria-pressed="true"]::after { animation: none; opacity: 0; }
+
+@keyframes breathe {
+  from { transform: scale(1); }
+  50% { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+
+@keyframes ripple {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(1.35); opacity: 0; }
+}
+
+.status {
+  margin: 0;
+  min-height: 1.3em;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+}
+
+/* Message and voice settings, as a sheet at the bottom. */
+.sheet {
+  width: min(100% - 24px, 480px);
+  max-height: calc(100dvh - 24px);
+  margin: auto auto calc(12px + var(--safe-bottom));
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.sheet::backdrop { background: rgba(10, 16, 32, 0.6); }
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+}
+
+.sheet h2 {
+  margin: 0 0 4px;
+  font-family: "Fredoka", sans-serif;
+  font-size: 24px;
+  color: var(--night);
+}
+
+.sheet label { font-weight: 800; }
 
 textarea,
 select {
   font: inherit;
+  font-size: 16px; /* smaller and iOS zooms in on focus */
   width: 100%;
   padding: 10px 12px;
   border-radius: 12px;
@@ -146,58 +347,41 @@ select {
   color: var(--ink);
 }
 
-textarea { resize: vertical; field-sizing: content; min-height: 4lh; }
-
+textarea { resize: vertical; }
 select { min-height: 44px; }
 
-.play {
-  background: #E0403A;
-  border-color: #A3231F;
-  color: #FFFFFF;
-  min-width: 110px;
-  font-size: 18px;
-}
-
-.play:hover { background: #C8322D; }
-
-.check {
+.sheet .check {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-weight: 600;
   min-height: 44px;
 }
 
-.check input { width: 20px; height: 20px; }
+.check input { width: 22px; height: 22px; }
 
-.status {
-  margin: 0;
-  min-height: 1.5em;
-  font-weight: 600;
-  color: var(--teal-dark);
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 6px;
 }
 
-/* Phones and narrow windows (the two columns no longer fit side by side):
-   the face stays at the top and the controls scroll under it. */
-@media (max-width: 903px) {
-  .layout { padding-top: 0; gap: 4px; }
-  /* The band spans the whole width and fades out at the bottom: at fractional
-     pixel ratios a sticky layer with hard edges shows a thin light seam. */
-  .dock {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: 0 -16px;
-    padding: 16px 16px 12px;
-    background: var(--night);
-    box-shadow: 0 8px 12px -4px rgba(0, 0, 0, 0.45);
-  }
-  .bmo {
-    padding: 14px;
-    border-width: 4px;
-    border-radius: 24px;
-  }
-  .screen { border-width: 4px; border-radius: 14px; }
+.sheet-actions button {
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 14px;
+  border: 2px solid var(--teal-dark);
+  background: #FFFFFF;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.sheet-actions .primary {
+  background: var(--red);
+  border-color: var(--red-dark);
+  color: #FFFFFF;
 }
 
 /* Small idle animations inside the face. */
@@ -221,14 +405,16 @@ select { min-height: 44px; }
   to { opacity: 1; }
 }
 
+/* Reduce Motion: no movement; the red button keeps a still ring instead. */
 @media (prefers-reduced-motion: reduce) {
-  .zzz, .dots circle, .waves path { animation: none; }
+  .zzz, .dots circle, .waves path, .red { animation: none; }
+  .red::after { animation: none; opacity: 0.6; transform: scale(1.18); }
 }
 
 /* ?kiosk=1: only the screen, filling the display (the Pi's 800x480). */
 body.kiosk { background: var(--screen); }
-body.kiosk .layout { padding: 0; display: block; }
-body.kiosk .controls { display: none; }
-body.kiosk .dock { position: static; max-width: none; padding: 0; background: none; }
-body.kiosk .bmo { border: 0; border-radius: 0; padding: 0; background: none; }
-body.kiosk .screen { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
+body.kiosk .stage { padding: 0; display: block; height: auto; }
+body.kiosk .bmo { max-width: none; max-height: none; height: auto; border: 0; border-radius: 0; padding: 0; background: none; }
+body.kiosk .emotions,
+body.kiosk .panel { display: none; }
+body.kiosk .screen { width: 100vw; height: 100vh; aspect-ratio: auto; border: 0; border-radius: 0; }

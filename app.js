@@ -1,4 +1,4 @@
-// Wires the face, the emotion buttons and the speech + lip sync player.
+// Wires the face, BMO's buttons and the speech + lip sync player.
 (function () {
   "use strict";
 
@@ -20,6 +20,9 @@
   var editEl = document.getElementById("edit");
   var editorEl = document.getElementById("editor");
   var playEl = document.getElementById("play");
+  var playLabelEl = document.getElementById("play-label");
+  var sheetPlayEl = document.getElementById("sheet-play");
+  var randomEl = document.getElementById("random");
   var voiceEl = document.getElementById("voice");
   var bmoVoiceEl = document.getElementById("bmo-voice");
   var statusEl = document.getElementById("status");
@@ -35,37 +38,53 @@
     }
   }
 
-  // Emotion buttons, grouped.
-  var groups = {};
+  // Expression chips, one row that scrolls sideways.
   Face.EMOTIONS.forEach(function (e) {
-    if (!groups[e.group]) {
-      var fieldset = document.createElement("fieldset");
-      var legend = document.createElement("legend");
-      legend.textContent = e.group;
-      fieldset.appendChild(legend);
-      var row = document.createElement("div");
-      row.className = "row";
-      fieldset.appendChild(row);
-      emotionsEl.appendChild(fieldset);
-      groups[e.group] = row;
-    }
     var button = document.createElement("button");
     button.type = "button";
+    button.className = "chip";
     button.textContent = e.label;
     button.dataset.emotion = e.id;
     button.addEventListener("click", function () {
       setEmotion(e.id);
     });
-    groups[e.group].appendChild(button);
+    emotionsEl.appendChild(button);
   });
 
   function setEmotion(id) {
     state.emotion = id;
     emotionsEl.querySelectorAll("button").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(b.dataset.emotion === id));
+      var on = b.dataset.emotion === id;
+      b.setAttribute("aria-pressed", String(on));
+      if (on) scrollChipIntoView(b);
     });
     draw();
   }
+
+  // Keep the chosen chip visible in its row without moving the page.
+  function scrollChipIntoView(chip) {
+    var row = emotionsEl;
+    var offset = chip.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    var left = row.scrollLeft + offset - (row.clientWidth - chip.offsetWidth) / 2;
+    row.scrollTo({ left: left, behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+
+  function stepEmotion(step) {
+    var ids = Face.EMOTIONS.map(function (e) { return e.id; });
+    var i = ids.indexOf(state.emotion);
+    setEmotion(ids[(i + step + ids.length) % ids.length]);
+  }
+
+  // The yellow cross moves through the expressions, the triangle picks one at random.
+  document.querySelectorAll(".dpad [data-step]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      stepEmotion(Number(b.dataset.step));
+    });
+  });
+  randomEl.addEventListener("click", function () {
+    var others = Face.EMOTIONS.filter(function (e) { return e.id !== state.emotion; });
+    setEmotion(others[Math.floor(Math.random() * others.length)].id);
+  });
 
   // Blinking runs by itself, so it stops while Reduce Motion is on.
   var blinkTimer = null;
@@ -85,7 +104,8 @@
   reduceMotion.addEventListener("change", scheduleBlink);
 
   // Voices: English ones only (British first), or every voice if there is none.
-  var DEFAULT_VOICE = "Google UK English Male";
+  // Default: a British male voice, Chrome's or Safari's.
+  var DEFAULT_VOICES = ["Google UK English Male", "Daniel", "Arthur"];
   function loadVoices() {
     if (!synth) return;
     var voices = synth.getVoices();
@@ -102,8 +122,11 @@
       option.textContent = v.name + " (" + v.lang + ")";
       voiceEl.appendChild(option);
     });
-    // Default: Chrome's British male voice, if this browser has it.
-    var preferred = list.find(function (v) { return v.name === DEFAULT_VOICE; });
+    var preferred = null;
+    DEFAULT_VOICES.some(function (name) {
+      preferred = list.find(function (v) { return v.name === name && /^en-GB/i.test(v.lang); }) || null;
+      return preferred;
+    });
     if (previous) voiceEl.value = previous;
     else if (preferred) voiceEl.value = preferred.name;
     if (!english.length && voices.length) {
@@ -156,8 +179,7 @@
     var text = textEl.value.trim();
     if (!text) {
       setStatus("Write something for BMO to say.");
-      showEditor(true);
-      textEl.focus();
+      openEditor();
       return;
     }
     stop();
@@ -169,7 +191,7 @@
     running = true;
     started = false;
     silent = !synth;
-    playEl.textContent = "Stop";
+    setPlaying(true);
     setStatus("BMO is talking…");
 
     if (silent) {
@@ -214,7 +236,7 @@
     clearTimeout(startTimer);
     state.viseme = "REST";
     draw();
-    playEl.textContent = "Play";
+    setPlaying(false);
     if (statusEl.textContent === "BMO is talking…") setStatus("");
   }
 
@@ -223,25 +245,31 @@
     finish();
   }
 
+  // The red button is Play; pressed while BMO talks, and then it stops him.
+  function setPlaying(on) {
+    playEl.setAttribute("aria-pressed", String(on));
+    playEl.setAttribute("aria-label", on ? "Stop message" : "Play message");
+    playLabelEl.textContent = on ? "Stop" : "Play";
+  }
   playEl.addEventListener("click", function () {
     if (running) stop();
     else play();
   });
-  // The message stays hidden until someone wants to change it.
-  function showEditor(open) {
-    editorEl.hidden = !open;
-    editEl.setAttribute("aria-expanded", String(open));
-    editEl.textContent = open ? "Hide message" : "Edit message";
-  }
-  editEl.addEventListener("click", function () {
-    var open = editorEl.hidden;
-    showEditor(open);
-    if (open) textEl.focus();
-  });
 
+  // The green button opens the message and voice settings.
+  function openEditor() {
+    if (!editorEl.open) editorEl.showModal();
+    textEl.focus();
+  }
+  editEl.addEventListener("click", openEditor);
+  sheetPlayEl.addEventListener("click", function () {
+    editorEl.close();
+    play();
+  });
   textEl.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
+      editorEl.close();
       play();
     }
   });
