@@ -3,8 +3,8 @@
   "use strict";
 
   var INK = "#1F3A33";
-  var MOUTH = "#2E6E62";
-  var TONGUE = "#E88A8A";
+  var MOUTH = "#3F8F78";
+  var TONGUE = "#86C9A3";
   var CHEEK = "#F4A3A3";
   var TEETH = "#FFFFFF";
   var HEART = "#E0403A";
