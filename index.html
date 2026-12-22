@@ -16,6 +16,13 @@
 <body>
 <main class="stage">
   <div class="bmo">
+    <svg class="hat" viewBox="0 0 300 130" aria-hidden="true">
+      <path d="M34 98 C44 38 104 6 168 12 C228 18 268 48 276 92 C254 70 236 74 226 100 Z" fill="#D42F36"/>
+      <path d="M168 12 C228 18 268 48 276 92 C254 70 236 74 226 100 C222 62 204 30 168 12 Z" fill="#A9202A"/>
+      <circle cx="275" cy="100" r="20" fill="#FFFFFF"/>
+      <rect x="12" y="88" width="232" height="34" rx="17" fill="#FFFFFF"/>
+      <path d="M32 113 H224" stroke="#DCE6F0" stroke-width="5" stroke-linecap="round"/>
+    </svg>
     <svg id="face" class="screen" viewBox="0 0 800 480" role="img" aria-label="BMO's face"></svg>
 
     <div id="emotions" class="emotions" role="group" aria-label="Expressions"></div>
@@ -26,6 +33,7 @@
         <span class="led"></span>
       </div>
 
+      <div class="sweater">
       <div class="pad-row">
         <div class="dpad" role="group" aria-label="Change expression">
           <button type="button" class="arm up" data-step="-1" aria-label="Previous expression"><span></span></button>
@@ -53,6 +61,7 @@
       </div>
 
       <p id="status" class="status" aria-live="polite"></p>
+      </div>
       <audio id="voice" src="bmo-voice.mp3" preload="auto"></audio>
     </div>
   </div>
